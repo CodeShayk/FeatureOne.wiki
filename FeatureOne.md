@@ -1,4 +1,4 @@
-# FeatureOne v2.0.4
+# FeatureOne
 
 .Net Library to implement feature toggles.
 --
