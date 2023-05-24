@@ -1,4 +1,6 @@
-# FeatureOne -  .Net Library to implement feature toggles.
+# `FeatureOne`
+
+> .Net Library to implement feature toggles.
 
 How to use FeatureOne
 --
