@@ -1,4 +1,4 @@
-# `FeatureOne.File`
+
 > Feature toggles with File system Backend.
 
 `FeatureOne.File` package provides out of box File storage provider.
