@@ -1,13 +1,4 @@
-## FeatureOne -  .Net Library to implement feature toggles.
-> #### Nuget Packages
-> ---
-> `FeatureOne` - Provides core funtionality to implement feature toggles with `no` backend storage provider. Needs package consumer to provide `IStorageProvider` implementation. Ideal for use case that requires custom storage backend. Please see below for more details.
->
-> Backend Storage Providers
->>i. `FeatureOne.SQL` - Provides SQL storage provider for implementing feature toggles using `SQL` backend.
->>
->>ii. `FeatureOne.File` - Provides File storage provider for implementing feature toggles using `File System` backend.
-
+# FeatureOne -  .Net Library to implement feature toggles.
 ## Concept
 ### What is a feature toggle?
 > Feature toggle is a mechanism that allows code to be turned “on” or “off” remotely without the need for a deploy. Feature toggles are commonly used in applications to gradually roll out new features, allowing teams to test changes on a small subset of users before releasing them to everyone.
