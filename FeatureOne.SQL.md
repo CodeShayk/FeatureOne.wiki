@@ -1,4 +1,3 @@
-# `FeatureOne.SQL`
 > Feature toggles with SQL Backend.
 
 `FeatureOne.SQL` package provides out of box SQL storage provider.
