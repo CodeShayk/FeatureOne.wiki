@@ -1,7 +1,3 @@
-# FeatureOne
-
-.Net Library to implement feature toggles.
---
 > #### Nuget Packages
 > ---
 > `FeatureOne` - Provides core funtionality to implement feature toggles with `no` backend storage provider. Needs package consumer to provide `IStorageProvider` implementation. Ideal for use case that requires custom storage backend. Please see below for more details.
