@@ -1,7 +1,7 @@
 # `FeatureOne.File`
 > Feature toggles with File system Backend.
 
-In addition to all FeatureOne offerings, the `FeatureOne.File` package provides out of box File storage provider.
+`FeatureOne.File` package provides out of box File storage provider.
 
 File support can easily be installed as a separate nuget package.
 ```
