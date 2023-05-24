@@ -1,5 +1,7 @@
-# FeatureOne.SQL - Feature toggles with SQL Backend.
-In addition to all FeatureOne offerings, the `FeatureOne.SQL` package provides out of box SQL storage provider.
+# `FeatureOne.SQL`
+> Feature toggles with SQL Backend.
+
+`FeatureOne.SQL` package provides out of box SQL storage provider.
 
 SQL support can easily be installed as a separate nuget package.
 ```
