@@ -1,1 +1,1 @@
-MIT License - Copyright (c) 2023 Ninja Sha!4h
+MIT License - Copyright (c) 2024 Ninja Sha!4h
