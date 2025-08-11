@@ -1,4 +1,4 @@
-# FeatureOne Wiki - Complete Guide
+# FeatureOne - Complete Guide
 
 ## Table of Contents
 
