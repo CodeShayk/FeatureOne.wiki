@@ -10,13 +10,14 @@
 6. [Architecture Overview](#architecture-overview)
 7. [Installation](#installation)
 8. [Basic Usage](#basic-usage)
-9. [Storage Providers](#storage-providers)
-10. [Condition Types](#condition-types)
-11. [Advanced Configuration](#advanced-configuration)
-12. [Extending FeatureOne](#extending-featureone)
-13. [Best Practices](#best-practices)
-14. [Troubleshooting](#troubleshooting)
-15. [API Reference](#api-reference)
+9. [Dependency Injection Integration](#dependency-injection-integration) ⭐ NEW v5.1.0
+10. [Storage Providers](#storage-providers)
+11. [Condition Types](#condition-types)
+12. [Advanced Configuration](#advanced-configuration)
+13. [Extending FeatureOne](#extending-featureone)
+14. [Best Practices](#best-practices)
+15. [Troubleshooting](#troubleshooting)
+16. [API Reference](#api-reference)
 
 ## Introduction
 
@@ -95,7 +96,7 @@ The toggle status is determined by:
     }
 }
 
-// 3. Initialize FeatureOne
+// 3. Initialize FeatureOne (Traditional approach)
 var configuration = new FileConfiguration
 {
     FilePath = @"C:\path\to\Features.json"
@@ -270,6 +271,297 @@ if (Features.Current.IsEnabled("admin_panel", claims))
     }
 }
 ```
+
+## Dependency Injection Integration ⭐ NEW v5.1.0
+
+FeatureOne v5.1.0 introduces comprehensive dependency injection support for seamless integration with modern .NET applications.
+
+### Core Service Registration
+
+```csharp
+// In Program.cs or Startup.cs
+using Microsoft.Extensions.DependencyInjection;
+using FeatureOne;
+
+public void ConfigureServices(IServiceCollection services)
+{
+    // Register FeatureOne with your storage provider using factory method
+    services.AddFeatureOne(serviceProvider =>
+    {
+        // Create your storage provider implementation here
+        var storageProvider = new YourStorageProviderImplementation();
+        return storageProvider;
+    });
+}
+```
+
+### File Storage Provider Registration
+
+```csharp
+// Register File Storage Provider with configuration
+services.AddFeatureOneWithFileStorage(new FileConfiguration
+{
+    FilePath = "features.json",
+    CacheSettings = new CacheSettings
+    {
+        EnableCache = true,
+        Expiry = new ExpiryPolicy { AbsoluteExpiration = TimeSpan.FromMinutes(5) }
+    }
+});
+```
+
+### SQL Storage Provider Registration
+
+```csharp
+// Register SQL Storage Provider with configuration
+services.AddFeatureOneWithSQLStorage(new SQLConfiguration
+{
+    ConnectionSettings = new ConnectionSettings
+    {
+        ConnectionString = "Server=localhost;Database=FeatureToggles;Trusted_Connection=true;",
+        ProviderName = "System.Data.SqlClient"
+    },
+    CacheSettings = new CacheSettings
+    {
+        EnableCache = true,
+        Expiry = new ExpiryPolicy { AbsoluteExpiration = TimeSpan.FromMinutes(5) }
+    }
+});
+```
+
+### Advanced Registration Options
+
+```csharp
+// Register File Storage with custom components
+services.AddFeatureOneWithFileStorage(
+    configuration: new FileConfiguration { FilePath = "features.json" },
+    deserializer: new CustomToggleDeserializer(), // Optional: Pass null to use default
+    cache: new CustomCache() // Optional: Pass null to use default
+);
+
+// Register SQL Storage with custom components
+services.AddFeatureOneWithSQLStorage(
+    configuration: new SQLConfiguration 
+    { 
+        ConnectionSettings = new ConnectionSettings
+        {
+            ConnectionString = "connection_string",
+            ProviderName = "System.Data.SqlClient"
+        }
+    },
+    deserializer: new CustomToggleDeserializer(), // Optional: Pass null to use default
+    cache: new CustomCache() // Optional: Pass null to use default
+);
+```
+
+### Usage in Controllers and Services
+
+```csharp
+// Inject Features service directly
+public class HomeController : Controller
+{
+    private readonly Features _features;
+
+    public HomeController(Features features)
+    {
+        _features = features;
+    }
+
+    public IActionResult Index()
+    {
+        if (_features.IsEnabled("new_dashboard"))
+        {
+            return View("NewDashboard");
+        }
+        return View("OldDashboard");
+    }
+}
+
+// Or inject in services
+public class UserService
+{
+    private readonly Features _features;
+
+    public UserService(Features features)
+    {
+        _features = features;
+    }
+
+    public bool CanAccessPremiumFeatures(string userEmail)
+    {
+        var claims = new Dictionary<string, string>
+        {
+            ["email"] = userEmail
+        };
+
+        return _features.IsEnabled("premium_features", claims);
+    }
+}
+```
+
+### Service Lifetime
+
+All FeatureOne services are registered with **Singleton** lifetime to ensure:
+- Consistent behavior across the application
+- Optimal performance with caching
+- Proper resource management
+
+### Complete Example: ASP.NET Core Integration ⭐ NEW v5.1.0
+
+Here's a complete example showing how to integrate FeatureOne v5.1.0 with ASP.NET Core using dependency injection:
+
+```csharp
+// Program.cs (ASP.NET Core 6+)
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using FeatureOne;
+using FeatureOne.File.StorageProvider;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add FeatureOne with File Storage Provider
+builder.Services.AddFeatureOneWithFileStorage(new FileConfiguration
+{
+    FilePath = "appsettings/features.json",
+    CacheSettings = new CacheSettings
+    {
+        EnableCache = true,
+        Expiry = new ExpiryPolicy 
+        { 
+            AbsoluteExpiration = TimeSpan.FromMinutes(10) 
+        }
+    }
+});
+
+// Add other services
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+// Configure pipeline
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+```
+
+```json
+// appsettings/features.json
+{
+  "premium_features": {
+    "toggle": {
+      "operator": "any",
+      "conditions": [
+        {
+          "type": "Regex",
+          "claim": "subscription",
+          "expression": "^(premium|enterprise)$"
+        },
+        {
+          "type": "DateRange",
+          "startDate": "2025-10-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    }
+  },
+  "admin_dashboard": {
+    "toggle": {
+      "conditions": [
+        {
+          "type": "Regex",
+          "claim": "role",
+          "expression": "^administrator$"
+        }
+      ]
+    }
+  },
+  "beta_feature": {
+    "toggle": {
+      "conditions": [
+        {
+          "type": "Simple",
+          "isEnabled": true
+        }
+      ]
+    }
+  }
+}
+```
+
+```csharp
+// Controllers/DashboardController.cs
+using Microsoft.AspNetCore.Mvc;
+using FeatureOne;
+
+[ApiController]
+[Route("api/[controller]")]
+public class DashboardController : ControllerBase
+{
+    private readonly Features _features;
+
+    public DashboardController(Features features)
+    {
+        _features = features;
+    }
+
+    [HttpGet("overview")]
+    public IActionResult GetOverview()
+    {
+        var userClaims = GetUserClaims();
+        
+        var viewModel = new DashboardViewModel
+        {
+            ShowPremiumWidgets = _features.IsEnabled("premium_features", userClaims),
+            ShowAdminPanel = _features.IsEnabled("admin_dashboard", userClaims),
+            ShowBetaFeatures = _features.IsEnabled("beta_feature", userClaims)
+        };
+
+        return Ok(viewModel);
+    }
+
+    private Dictionary<string, string> GetUserClaims()
+    {
+        return new Dictionary<string, string>
+        {
+            ["role"] = User?.Identity?.Name ?? "guest",
+            ["subscription"] = GetUserSubscription(),
+            ["userId"] = User?.Identity?.Name?.GetHashCode().ToString() ?? "anonymous"
+        };
+    }
+
+    private string GetUserSubscription()
+    {
+        // In a real application, this would come from your auth system
+        return "premium"; // Example value
+    }
+}
+
+public class DashboardViewModel
+{
+    public bool ShowPremiumWidgets { get; set; }
+    public bool ShowAdminPanel { get; set; }
+    public bool ShowBetaFeatures { get; set; }
+}
+```
+
+This example demonstrates:
+- ✅ **Modern ASP.NET Core integration** with top-level statements
+- ✅ **File-based feature storage** with caching configuration
+- ✅ **Multiple condition types** including the new DateRangeCondition
+- ✅ **Dependency injection** of Features service into controllers
+- ✅ **Real-world feature configuration** with complex conditions
+- ✅ **Proper service lifetime** (Singleton) for optimal performance
 
 ## Storage Providers
 
@@ -463,7 +755,7 @@ new RegexCondition
 
 ### Custom Conditions
 
-Create custom conditions by implementing `ICondition`:
+Create custom conditions by implementing `ICondition`. FeatureOne v5.1.0 also includes a built-in `DateRangeCondition` for time-based feature toggles.
 
 ```csharp
 public class TimeBasedCondition : ICondition
@@ -494,6 +786,106 @@ public class TimeBasedCondition : ICondition
 if (Features.Current.IsEnabled("business_hours_feature"))
 {
     // Only available during business hours
+}
+```
+
+> **Note**: FeatureOne v5.1.0 includes a built-in `DateRangeCondition` for date-based feature toggles. See [DateRangeCondition](#daterangecondition--new-v510) for more details.
+
+### DateRangeCondition ⭐ NEW v5.1.0
+
+Enable features based on date ranges with the new `DateRangeCondition`. Perfect for scheduled feature releases, temporary promotions, or trial periods.
+
+```json
+{
+    "type": "DateRange",
+    "startDate": "2025-01-01",
+    "endDate": "2025-12-31"
+}
+```
+
+```csharp
+new DateRangeCondition 
+{ 
+    StartDate = new DateTime(2025, 1, 1),
+    EndDate = new DateTime(2025, 12, 31)
+}
+```
+
+#### Flexible Date Range Configuration
+
+**Start Date Only** (No end limit):
+```json
+{
+    "type": "DateRange",
+    "startDate": "2025-06-01",
+    "endDate": null
+}
+```
+
+**End Date Only** (No start limit):
+```json
+{
+    "type": "DateRange",
+    "startDate": null,
+    "endDate": "2025-08-31"
+}
+```
+
+**Both Dates Null** (Always enabled):
+```json
+{
+    "type": "DateRange",
+    "startDate": null,
+    "endDate": null
+}
+```
+
+#### Real-World Usage Examples
+
+**Seasonal Feature**:
+```json
+{
+    "holiday_promotion": {
+        "toggle": {
+            "conditions": [{
+                "type": "DateRange",
+                "startDate": "2025-11-01",
+                "endDate": "2025-12-31"
+            }]
+        }
+    }
+}
+```
+
+**Beta Testing Period**:
+```json
+{
+    "beta_feature": {
+        "toggle": {
+            "conditions": [{
+                "type": "DateRange",
+                "startDate": "2025-10-01",
+                "endDate": "2025-12-31"
+            }]
+        }
+    }
+}
+```
+
+**Usage in Code**:
+```csharp
+// Feature enabled during holiday season
+if (Features.Current.IsEnabled("holiday_promotion"))
+{
+    // Show special holiday offers
+    ShowHolidayPromotions();
+}
+
+// Feature enabled during beta testing
+if (Features.Current.IsEnabled("beta_feature"))
+{
+    // Show beta features to testers
+    ShowBetaFeatures();
 }
 ```
 
@@ -904,18 +1296,226 @@ public class CacheSettings
     public bool EnableCache { get; set; }
     public CacheExpiry Expiry { get; set; }
 }
+
+// DateRangeCondition ⭐ NEW v5.1.0
+public class DateRangeCondition : ICondition
+{
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    
+    public bool Evaluate(IDictionary<string, string> claims)
+    {
+        var now = DateTime.Now.Date;
+        
+        if (StartDate.HasValue && now < StartDate.Value.Date)
+            return false;
+            
+        if (EndDate.HasValue && now > EndDate.Value.Date)
+            return false;
+            
+        return true;
+    }
+}
 ```
 
 ### Extension Points
 
-- **ICondition**: Custom toggle conditions
+- **ICondition**: Custom toggle conditions (includes built-in DateRangeCondition ⭐ NEW v5.1.0)
 - **IStorageProvider**: Custom storage backends
 - **IFeatureLogger**: Custom logging implementations
 - **ICache**: Custom caching providers
 - **IConditionDeserializer**: Custom condition deserialization
 - **IToggleDeserializer**: Custom toggle deserialization
 
+### Dependency Injection Extensions ⭐ NEW v5.1.0
+
+#### FeatureOne Core Extensions
+```csharp
+public static class FeatureOneServiceCollectionExtensions
+{
+    public static IServiceCollection AddFeatureOne(this IServiceCollection services, Func<IServiceProvider, IStorageProvider> storageProviderFactory);
+}
+```
+
+#### FeatureOne.File Extensions
+```csharp
+public static class FeatureOneFileExtensions
+{
+    public static IServiceCollection AddFeatureOneWithFileStorage(this IServiceCollection services,
+        FileConfiguration configuration, IToggleDeserializer deserializer = null, ICache cache = null);
+}
+```
+
+#### FeatureOne.SQL Extensions
+```csharp
+public static class FeatureOneSQLExtensions
+{
+    public static IServiceCollection AddFeatureOneWithSQLStorage(this IServiceCollection services,
+        SQLConfiguration configuration, IToggleDeserializer deserializer = null, ICache cache = null);
+}
+```
+
 ---
+
+## What's New in v5.1.0 ⭐
+
+### Security Enhancements
+- **RegexCondition ReDoS Protection**: Added timeout validation to prevent Regular Expression Denial of Service attacks
+- **Secure Dynamic Type Loading**: Replaced assembly scanning with explicit safe type registry to prevent unsafe type loading
+
+### Architecture Improvements
+- **Actual Prefix Matching**: Fixed FindStartsWith implementation to properly support prefix matching instead of exact matching
+- **Dependency Injection Patterns**: Implemented proper dependency injection patterns with constructors that accept dependencies explicitly
+
+### New Features
+- **DateRangeCondition**: Added new condition type for time-based feature toggles
+- **Configuration Validation**: Added configuration validation system for feature names and condition parameters
+
+### Dependency Injection Integration
+- **Core Service Registration**: Added AddFeatureOne extension method for registering FeatureOne services with Microsoft.Extensions.DependencyInjection using factory pattern
+- **File Storage Provider Registration**: Added AddFeatureOneWithFileStorage extension method for easy FileStorageProvider registration
+- **SQL Storage Provider Registration**: Added AddFeatureOneWithSQLStorage extension method for easy SQLStorageProvider registration
+
+### Quality Improvements
+- **Comprehensive Test Coverage**: Achieved 90%+ code coverage across all critical components
+- **Integration Testing**: Complete end-to-end validation of all components
+
+### Breaking Changes
+- **External Condition Types**: External condition types from other assemblies may no longer be loadable (security enhancement)
+- **Configuration Validation**: May detect previously undetected configuration errors
+
+---
+
+## Putting It All Together: v5.1.0 Feature Showcase ⭐ NEW
+
+Here's a comprehensive example showcasing all the new features in FeatureOne v5.1.0:
+
+```csharp
+// Program.cs - Modern ASP.NET Core integration with DI
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using FeatureOne;
+using FeatureOne.File.StorageProvider;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Register FeatureOne with comprehensive configuration
+builder.Services.AddFeatureOneWithFileStorage(new FileConfiguration
+{
+    FilePath = "app_data/features.json",
+    CacheSettings = new CacheSettings
+    {
+        EnableCache = true,
+        Expiry = new ExpiryPolicy 
+        { 
+            AbsoluteExpiration = TimeSpan.FromMinutes(15),
+            SlidingExpiration = TimeSpan.FromMinutes(5)
+        }
+    }
+});
+
+var app = builder.Build();
+
+// API endpoint demonstrating all new v5.1.0 features
+app.MapGet("/api/features", (Features features, HttpContext context) =>
+{
+    var userClaims = new Dictionary<string, string>
+    {
+        ["role"] = context.User?.FindFirst("role")?.Value ?? "guest",
+        ["email"] = context.User?.FindFirst("email")?.Value ?? "",
+        ["subscription"] = GetUserSubscription(context), // premium, basic, trial, etc.
+        ["userId"] = context.User?.FindFirst("sub")?.Value ?? ""
+    };
+
+    // Demonstrate all new v5.1.0 features
+    var featureStatus = new
+    {
+        // New DateRangeCondition
+        seasonalPromotion = features.IsEnabled("seasonal_promotion", userClaims),
+        
+        // Security-enhanced RegexCondition with ReDoS protection
+        enterpriseEmail = features.IsEnabled("enterprise_email_access", userClaims),
+        
+        // Traditional simple toggle
+        newDashboard = features.IsEnabled("new_dashboard", userClaims),
+        
+        // Complex toggle with multiple conditions
+        premiumFeatures = features.IsEnabled("premium_features", userClaims)
+    };
+
+    return Results.Ok(featureStatus);
+});
+
+app.Run();
+
+string GetUserSubscription(HttpContext context)
+{
+    // Implementation would check user's subscription status
+    return "premium"; // Example
+}
+```
+
+```json
+// app_data/features.json - Feature configuration showcasing v5.1.0 features
+{
+  "seasonal_promotion": {
+    "description": "Holiday promotion active Dec 1-31",
+    "toggle": {
+      "conditions": [{
+        "type": "DateRange",
+        "startDate": "2025-12-01",
+        "endDate": "2025-12-31"
+      }]
+    }
+  },
+  "enterprise_email_access": {
+    "description": "Enterprise email domain access with ReDoS protection",
+    "toggle": {
+      "conditions": [{
+        "type": "Regex",
+        "claim": "email",
+        "expression": "^[a-zA-Z0-9._%+-]+@(enterprise|company)\\.com$"
+      }]
+    }
+  },
+  "premium_features": {
+    "description": "Premium subscription features with beta access",
+    "toggle": {
+      "operator": "any",
+      "conditions": [
+        {
+          "type": "Regex",
+          "claim": "subscription",
+          "expression": "^(premium|enterprise)$"
+        },
+        {
+          "type": "DateRange",
+          "startDate": "2025-11-01",
+          "endDate": "2025-12-31"
+        }
+      ]
+    }
+  },
+  "new_dashboard": {
+    "description": "New dashboard UI",
+    "toggle": {
+      "conditions": [{
+        "type": "Simple",
+        "isEnabled": true
+      }]
+    }
+  }
+}
+```
+
+This showcase demonstrates:
+- ✅ **DateRangeCondition**: Time-based feature toggles for seasonal promotions
+- ✅ **Enhanced Security**: ReDoS protection in RegexCondition  
+- ✅ **Modern DI Integration**: Seamless ASP.NET Core integration
+- ✅ **Comprehensive Caching**: Advanced cache configuration
+- ✅ **Real-world Scenarios**: Practical feature toggle implementations
+- ✅ **Backward Compatibility**: Works with existing simple toggles
 
 ## Conclusion
 
